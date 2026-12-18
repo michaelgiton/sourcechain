@@ -137,6 +137,29 @@ def verify_chain(chain_path):
     return entries
 
 
+def make_receipt(entries):
+    """Build the anchor receipt text, count and head kept separately."""
+    if not entries:
+        raise ChainError("chain is empty, no receipt to export")
+    lines = [
+        "SourceChain anchor receipt",
+        f"entries: {len(entries)}",
+        f"head: {entries[-1]['hash']}",
+        f"exported_at: {datetime.now(timezone.utc).isoformat(timespec='seconds')}",
+        "Keep this receipt separately from the chain.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def export_receipt(chain_path, out_path=None):
+    """Export the receipt to a file when named, and return its text."""
+    entries = load_chain(chain_path)
+    text = make_receipt(entries)
+    if out_path:
+        Path(out_path).write_text(text, encoding="utf-8")
+    return text
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="sourcechain",
@@ -148,7 +171,9 @@ def build_parser():
     add.add_argument("--chain", default="chain.json", help="chain file path")
     verify = verbs.add_parser("verify", help="recheck every file and link in the chain")
     verify.add_argument("--chain", default="chain.json", help="chain file path")
-    verbs.add_parser("receipt", help="export the anchor receipt for the chain")
+    receipt = verbs.add_parser("receipt", help="export the anchor receipt for the chain")
+    receipt.add_argument("--chain", default="chain.json", help="chain file path")
+    receipt.add_argument("--out", help="also write the receipt to this file")
     return parser
 
 
@@ -165,6 +190,11 @@ def main(argv=None):
             entries = verify_chain(args.chain)
             print(f"OK: {len(entries)} entries verified")
             print(f"head {entries[-1]['hash']}")
+            return 0
+        if args.verb == "receipt":
+            print(export_receipt(args.chain, args.out), end="")
+            if args.out:
+                print(f"receipt written to {args.out}")
             return 0
     except ChainError as error:
         print(f"FAIL: {error}", file=sys.stderr)

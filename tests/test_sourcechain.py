@@ -94,5 +94,25 @@ class VerifyTests(AddTests):
             sourcechain.verify_chain(self.chain)
 
 
+class ReceiptTests(AddTests):
+    def test_receipt_matches_chain_count_and_head(self):
+        sourcechain.add_file(self.chain, self.write("a.txt", "alpha"))
+        last = sourcechain.add_file(self.chain, self.write("b.txt", "beta"))
+        text = sourcechain.export_receipt(self.chain)
+        self.assertIn("entries: 2", text)
+        self.assertIn(f"head: {last['hash']}", text)
+
+    def test_receipt_written_to_named_file(self):
+        sourcechain.add_file(self.chain, self.write("a.txt", "alpha"))
+        out = self.root / "receipt.txt"
+        text = sourcechain.export_receipt(self.chain, out)
+        self.assertEqual(out.read_text(encoding="utf-8"), text)
+
+    def test_empty_chain_receipt_fails_plainly(self):
+        self.chain.write_text("[]", encoding="utf-8")
+        with self.assertRaisesRegex(sourcechain.ChainError, "empty"):
+            sourcechain.export_receipt(self.chain)
+
+
 if __name__ == "__main__":
     unittest.main()
