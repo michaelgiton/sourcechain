@@ -22,10 +22,14 @@ Add fingerprints the file, appends an entry linked to the previous entry hash, a
 
 Python standard library only, about 260 counted lines under the 300 line Sprint cap. Anchor receipt instead of HMAC keys, because a receipt kept separately is simpler to explain and to use. Prior art named honestly: auditchain and matrym hashchain already do hash chained logs, and C2PA and OpenTimestamps cover provenance anchoring. SourceChain aims at a complete small tool, hostile input handling, and a clear demo.
 
+## Line count
+
+234 counted lines in sourcechain.py at step 7, under the 300 line Sprint cap. Count method from the brief: blank lines, comments, and docstrings do not count, tests under tests do not count, and a line longer than 120 characters counts once per 120 characters. The longest line here is 89 characters, so no line is packed to dodge the count.
+
 ## AI tools
 
 AI tools are used for planning, code drafting, and tests during the build window. Every part is reviewed, and the author can explain every part.
 
 ## Status
 
-Build window opened 2026, December 18, 18:00 UTC. Step 1, framework. Step 2, add verb working with tests. Step 3, verify verb working with tamper tests. Step 4, anchor receipt export working. Step 5, verify against receipt working, attacker rebuild and truncated tail both caught. Step 6, hostile input hardening, malformed chain, duplicate keys, missing fields, wrong types, and malformed receipts all fail plainly with no traceback as the answer. Adding the same file twice is allowed, it is two recordings. Line count pass lands next, then demo video link, sample receipt, and verify output are added during the build.
+Build window opened 2026, December 18, 18:00 UTC. Step 1, framework. Step 2, add verb working with tests. Step 3, verify verb working with tamper tests. Step 4, anchor receipt export working. Step 5, verify against receipt working, attacker rebuild and truncated tail both caught. Step 6, hostile input hardening, malformed chain, duplicate keys, missing fields, wrong types, and malformed receipts all fail plainly with no traceback as the answer. Adding the same file twice is allowed, it is two recordings. Step 7, line count pass, 234 counted lines. README completion and demo evidence land next, then demo video link, sample receipt, and verify output are added during the build.
