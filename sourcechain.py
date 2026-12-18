@@ -116,7 +116,49 @@ def resolve_path(chain_path, stored_path):
     return beside_chain if beside_chain.exists() else stored
 
 
-def verify_chain(chain_path):
+def parse_receipt(text):
+    """Read count and head from receipt text, refusing malformed blocks."""
+    fields = {}
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines or lines[0] != "SourceChain anchor receipt":
+        raise ChainError("receipt is malformed, title line missing")
+    for line in lines[1:]:
+        if line.startswith("Keep this receipt"):
+            continue
+        key, mark, value = line.partition(":")
+        if not mark or key.strip() in fields:
+            raise ChainError(f"receipt is malformed at line: {line}")
+        fields[key.strip()] = value.strip()
+    try:
+        count = int(fields["entries"])
+    except (KeyError, ValueError) as error:
+        raise ChainError("receipt is malformed, entry count missing") from error
+    head = fields.get("head", "")
+    if count < 1 or len(head) != 64 or any(c not in "0123456789abcdef" for c in head):
+        raise ChainError("receipt is malformed, count or head hash is wrong")
+    return count, head
+
+
+def check_receipt(entries, receipt_path):
+    """Compare count and head with the receipt kept separately."""
+    try:
+        text = Path(receipt_path).read_text(encoding="utf-8")
+    except OSError as error:
+        raise ChainError(f"receipt file not readable: {error}") from error
+    count, head = parse_receipt(text)
+    if len(entries) != count:
+        raise ChainError(
+            f"receipt count mismatch, receipt says {count} entries, "
+            f"chain has {len(entries)}, tail may be truncated or extended"
+        )
+    if entries[-1]["hash"] != head:
+        raise ChainError(
+            "receipt head mismatch, chain head does not match the receipt, "
+            "the chain may have been rewritten"
+        )
+
+
+def verify_chain(chain_path, receipt_path=None):
     """Recheck every link and file, naming the first broken entry."""
     entries = load_chain(chain_path)
     if not entries:
@@ -134,6 +176,8 @@ def verify_chain(chain_path):
                 f"broken link at entry {entry['index']}, "
                 f"file changed since recording: {entry['path']}"
             )
+    if receipt_path:
+        check_receipt(entries, receipt_path)
     return entries
 
 
@@ -171,6 +215,7 @@ def build_parser():
     add.add_argument("--chain", default="chain.json", help="chain file path")
     verify = verbs.add_parser("verify", help="recheck every file and link in the chain")
     verify.add_argument("--chain", default="chain.json", help="chain file path")
+    verify.add_argument("--receipt", help="anchor receipt file kept separately")
     receipt = verbs.add_parser("receipt", help="export the anchor receipt for the chain")
     receipt.add_argument("--chain", default="chain.json", help="chain file path")
     receipt.add_argument("--out", help="also write the receipt to this file")
@@ -187,8 +232,10 @@ def main(argv=None):
             print(f"head {entry['hash']}")
             return 0
         if args.verb == "verify":
-            entries = verify_chain(args.chain)
+            entries = verify_chain(args.chain, args.receipt)
             print(f"OK: {len(entries)} entries verified")
+            if args.receipt:
+                print("receipt matched, count and head agree")
             print(f"head {entries[-1]['hash']}")
             return 0
         if args.verb == "receipt":

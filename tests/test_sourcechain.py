@@ -114,5 +114,42 @@ class ReceiptTests(AddTests):
             sourcechain.export_receipt(self.chain)
 
 
+class ReceiptVerifyTests(AddTests):
+    def build_with_receipt(self):
+        paths = [self.write(name, name) for name in ("a.txt", "b.txt", "c.txt")]
+        for path in paths:
+            sourcechain.add_file(self.chain, path)
+        receipt = self.root / "receipt.txt"
+        sourcechain.export_receipt(self.chain, receipt)
+        return paths, receipt
+
+    def test_verify_against_receipt_passes(self):
+        _, receipt = self.build_with_receipt()
+        self.assertEqual(len(sourcechain.verify_chain(self.chain, receipt)), 3)
+
+    def test_attacker_rebuild_fails_head_mismatch(self):
+        paths, receipt = self.build_with_receipt()
+        paths[1].write_text("tampered", encoding="utf-8")
+        rebuilt = self.root / "rebuilt.json"
+        for path in paths:
+            sourcechain.add_file(rebuilt, path)
+        sourcechain.verify_chain(rebuilt)
+        with self.assertRaisesRegex(sourcechain.ChainError, "head mismatch"):
+            sourcechain.verify_chain(rebuilt, receipt)
+
+    def test_truncated_tail_fails_count_mismatch(self):
+        _, receipt = self.build_with_receipt()
+        entries = json.loads(self.chain.read_text(encoding="utf-8"))
+        self.chain.write_text(json.dumps(entries[:2]), encoding="utf-8")
+        with self.assertRaisesRegex(sourcechain.ChainError, "count mismatch"):
+            sourcechain.verify_chain(self.chain, receipt)
+
+    def test_malformed_receipt_fails_plainly(self):
+        _, receipt = self.build_with_receipt()
+        receipt.write_text("not a receipt\n", encoding="utf-8")
+        with self.assertRaisesRegex(sourcechain.ChainError, "malformed"):
+            sourcechain.verify_chain(self.chain, receipt)
+
+
 if __name__ == "__main__":
     unittest.main()

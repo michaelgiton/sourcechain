@@ -16,7 +16,7 @@ python3 sourcechain.py verify
 python3 sourcechain.py receipt
 ```
 
-Add fingerprints the file, appends an entry linked to the previous entry hash, and creates chain.json beside you unless another chain path is named. Adding to a broken chain is refused. Verify rechecks every link and every file and names the first broken entry, so a tampered, deleted, or reordered entry is pointed at exactly. Receipt exports the entry count and head hash in a short block to keep separately, by email, post, or another device. That separate copy is the anchor.
+Add fingerprints the file, appends an entry linked to the previous entry hash, and creates chain.json beside you unless another chain path is named. Adding to a broken chain is refused. Verify rechecks every link and every file and names the first broken entry, so a tampered, deleted, or reordered entry is pointed at exactly. Receipt exports the entry count and head hash in a short block to keep separately, by email, post, or another device. That separate copy is the anchor. Verify with the receipt also compares entry count and head hash, so a fully rewritten chain fails on head mismatch and a truncated tail fails on count mismatch, even when the rewritten chain looks clean on its own.
 
 ## Decisions
 
@@ -28,4 +28,4 @@ AI tools are used for planning, code drafting, and tests during the build window
 
 ## Status
 
-Build window opened 2026, December 18, 18:00 UTC. Step 1, framework. Step 2, add verb working with tests. Step 3, verify verb working with tamper tests. Step 4, anchor receipt export working. Verify against receipt lands next, then demo video link, sample receipt, and verify output are added during the build.
+Build window opened 2026, December 18, 18:00 UTC. Step 1, framework. Step 2, add verb working with tests. Step 3, verify verb working with tamper tests. Step 4, anchor receipt export working. Step 5, verify against receipt working, attacker rebuild and truncated tail both caught. Hostile input hardening lands next, then demo video link, sample receipt, and verify output are added during the build.
