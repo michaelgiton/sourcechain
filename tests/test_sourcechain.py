@@ -151,5 +151,97 @@ class ReceiptVerifyTests(AddTests):
             sourcechain.verify_chain(self.chain, receipt)
 
 
+class HostileTests(AddTests):
+    def one_entry(self):
+        sourcechain.add_file(self.chain, self.write("a.txt", "alpha"))
+        return json.loads(self.chain.read_text(encoding="utf-8"))
+
+    def rewrite(self, entries):
+        self.chain.write_text(json.dumps(entries), encoding="utf-8")
+
+    def test_malformed_chain_text_fails_plainly(self):
+        self.chain.write_text("[{broken", encoding="utf-8")
+        with self.assertRaises(sourcechain.ChainError):
+            sourcechain.verify_chain(self.chain)
+
+    def test_truncated_last_line_fails_plainly(self):
+        entries = self.one_entry()
+        text = json.dumps(entries)
+        self.chain.write_text(text[: len(text) // 2], encoding="utf-8")
+        with self.assertRaises(sourcechain.ChainError):
+            sourcechain.verify_chain(self.chain)
+
+    def test_duplicate_keys_are_refused(self):
+        self.chain.write_text('[{"index": 0, "index": 0}]', encoding="utf-8")
+        with self.assertRaisesRegex(sourcechain.ChainError, "duplicate"):
+            sourcechain.verify_chain(self.chain)
+
+    def test_missing_field_is_refused(self):
+        entries = self.one_entry()
+        del entries[0]["path"]
+        self.rewrite(entries)
+        with self.assertRaisesRegex(sourcechain.ChainError, "fields"):
+            sourcechain.verify_chain(self.chain)
+
+    def test_extra_field_is_refused(self):
+        entries = self.one_entry()
+        entries[0]["note"] = "sneaky"
+        self.rewrite(entries)
+        with self.assertRaisesRegex(sourcechain.ChainError, "fields"):
+            sourcechain.verify_chain(self.chain)
+
+    def test_wrong_types_are_refused(self):
+        for field, value in (("size", "5"), ("index", True), ("path", 7),
+                             ("sha256", "xyz"), ("recorded_at", "yesterday")):
+            entries = self.one_entry()
+            entries[0][field] = value
+            self.rewrite(entries)
+            with self.assertRaises(sourcechain.ChainError, msg=field):
+                sourcechain.verify_chain(self.chain)
+            self.chain.unlink()
+
+    def test_chain_that_is_not_a_list_is_refused(self):
+        self.chain.write_text('{"index": 0}', encoding="utf-8")
+        with self.assertRaises(sourcechain.ChainError):
+            sourcechain.verify_chain(self.chain)
+
+    def test_same_file_twice_is_two_recordings(self):
+        path = self.write("a.txt", "alpha")
+        sourcechain.add_file(self.chain, path)
+        sourcechain.add_file(self.chain, path)
+        self.assertEqual(len(sourcechain.verify_chain(self.chain)), 2)
+
+    def test_chain_cannot_record_itself(self):
+        self.one_entry()
+        with self.assertRaises(sourcechain.ChainError):
+            sourcechain.add_file(self.chain, self.chain)
+
+    def test_large_file_hashes_in_chunks(self):
+        path = self.root / "big.bin"
+        path.write_bytes(b"x" * (2 * sourcechain.CHUNK + 17))
+        entry = sourcechain.add_file(self.chain, path)
+        self.assertEqual(entry["size"], 2 * sourcechain.CHUNK + 17)
+        self.assertEqual(len(sourcechain.verify_chain(self.chain)), 1)
+
+    def test_receipt_variants_are_refused(self):
+        self.one_entry()
+        good = sourcechain.export_receipt(self.chain)
+        variants = [
+            good.replace("entries: 1", "entries: 0"),
+            good.replace("entries: 1", "entries: one"),
+            good + "entries: 1\n",
+            good + "surprise: yes\n",
+            good.replace("head: ", "head: zz"),
+        ]
+        for text in variants:
+            with self.assertRaises(sourcechain.ChainError, msg=text):
+                sourcechain.parse_receipt(text)
+
+    def test_cli_reports_failure_without_traceback(self):
+        self.chain.write_text("nonsense", encoding="utf-8")
+        code = sourcechain.main(["verify", "--chain", str(self.chain)])
+        self.assertEqual(code, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

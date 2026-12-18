@@ -28,4 +28,4 @@ AI tools are used for planning, code drafting, and tests during the build window
 
 ## Status
 
-Build window opened 2026, December 18, 18:00 UTC. Step 1, framework. Step 2, add verb working with tests. Step 3, verify verb working with tamper tests. Step 4, anchor receipt export working. Step 5, verify against receipt working, attacker rebuild and truncated tail both caught. Hostile input hardening lands next, then demo video link, sample receipt, and verify output are added during the build.
+Build window opened 2026, December 18, 18:00 UTC. Step 1, framework. Step 2, add verb working with tests. Step 3, verify verb working with tamper tests. Step 4, anchor receipt export working. Step 5, verify against receipt working, attacker rebuild and truncated tail both caught. Step 6, hostile input hardening, malformed chain, duplicate keys, missing fields, wrong types, and malformed receipts all fail plainly with no traceback as the answer. Adding the same file twice is allowed, it is two recordings. Line count pass lands next, then demo video link, sample receipt, and verify output are added during the build.

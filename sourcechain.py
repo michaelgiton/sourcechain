@@ -19,6 +19,8 @@ from pathlib import Path
 
 GENESIS = "0" * 64
 CHUNK = 1024 * 1024
+FIELDS = {"index", "recorded_at", "path", "sha256", "size", "previous", "hash"}
+HEX = set("0123456789abcdef")
 
 
 class ChainError(Exception):
@@ -46,6 +48,41 @@ def entry_hash(entry):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def is_hex64(value):
+    return isinstance(value, str) and len(value) == 64 and set(value) <= HEX
+
+
+def no_duplicate_keys(pairs):
+    """Build a JSON object, refusing any key that appears twice."""
+    entry = {}
+    for key, value in pairs:
+        if key in entry:
+            raise ValueError(f"duplicate key {key!r}")
+        entry[key] = value
+    return entry
+
+
+def check_entry_shape(position, entry):
+    """Refuse missing fields, extra fields, and wrong types plainly."""
+    if not isinstance(entry, dict):
+        raise ChainError(f"entry {position} is not an object")
+    if set(entry) != FIELDS:
+        raise ChainError(f"entry {position} has missing or extra fields")
+    if type(entry["index"]) is not int or type(entry["size"]) is not int:
+        raise ChainError(f"entry {position} has a wrong type for index or size")
+    if entry["size"] < 0 or not isinstance(entry["path"], str) or not entry["path"]:
+        raise ChainError(f"entry {position} has a bad size or path")
+    for field in ("sha256", "previous", "hash"):
+        if not is_hex64(entry[field]):
+            raise ChainError(f"entry {position} has a bad {field} hash")
+    try:
+        stamp = datetime.fromisoformat(entry["recorded_at"])
+    except (TypeError, ValueError) as error:
+        raise ChainError(f"entry {position} has a bad recorded_at time") from error
+    if stamp.tzinfo is None:
+        raise ChainError(f"entry {position} recorded_at has no timezone")
+
+
 def load_chain(chain_path, allow_missing=False):
     """Load and link check the chain, or raise ChainError naming the break."""
     path = Path(chain_path)
@@ -53,24 +90,26 @@ def load_chain(chain_path, allow_missing=False):
         if allow_missing:
             return []
         raise ChainError(f"chain file not found: {chain_path}")
+    if path.is_dir():
+        raise ChainError(f"chain path is a directory: {chain_path}")
     try:
-        entries = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        text = path.read_text(encoding="utf-8")
+        entries = json.loads(text, object_pairs_hook=no_duplicate_keys)
+    except (OSError, UnicodeDecodeError, ValueError) as error:
         raise ChainError(f"chain file is not readable JSON: {error}") from error
     if not isinstance(entries, list):
         raise ChainError("chain file must hold a JSON list of entries")
     previous = GENESIS
     for position, entry in enumerate(entries):
-        if not isinstance(entry, dict):
-            raise ChainError(f"entry {position} is not an object")
-        if entry.get("index") != position:
+        check_entry_shape(position, entry)
+        if entry["index"] != position:
             raise ChainError(f"entry {position} has the wrong index")
-        if entry.get("previous") != previous:
+        if entry["previous"] != previous:
             raise ChainError(
                 f"broken link at entry {position}, previous hash "
                 "does not match the entry before it"
             )
-        if entry.get("hash") != entry_hash(entry):
+        if entry["hash"] != entry_hash(entry):
             raise ChainError(f"broken link at entry {position}, entry hash mismatch")
         previous = entry["hash"]
     return entries
@@ -91,6 +130,8 @@ def add_file(chain_path, file_path):
         raise ChainError(f"file not found: {file_path}")
     if not target.is_file():
         raise ChainError(f"not a regular file: {file_path}")
+    if target.resolve() == Path(chain_path).resolve():
+        raise ChainError("the chain file cannot record itself")
     entries = load_chain(chain_path, allow_missing=True)
     digest, size = hash_file(target)
     entry = {
@@ -126,15 +167,16 @@ def parse_receipt(text):
         if line.startswith("Keep this receipt"):
             continue
         key, mark, value = line.partition(":")
-        if not mark or key.strip() in fields:
+        name = key.strip()
+        if not mark or name in fields or name not in {"entries", "head", "exported_at"}:
             raise ChainError(f"receipt is malformed at line: {line}")
-        fields[key.strip()] = value.strip()
+        fields[name] = value.strip()
     try:
         count = int(fields["entries"])
     except (KeyError, ValueError) as error:
         raise ChainError("receipt is malformed, entry count missing") from error
     head = fields.get("head", "")
-    if count < 1 or len(head) != 64 or any(c not in "0123456789abcdef" for c in head):
+    if count < 1 or not is_hex64(head):
         raise ChainError("receipt is malformed, count or head hash is wrong")
     return count, head
 
@@ -197,6 +239,8 @@ def make_receipt(entries):
 
 def export_receipt(chain_path, out_path=None):
     """Export the receipt to a file when named, and return its text."""
+    if out_path and Path(out_path).resolve() == Path(chain_path).resolve():
+        raise ChainError("receipt cannot overwrite the chain file")
     entries = load_chain(chain_path)
     text = make_receipt(entries)
     if out_path:
@@ -243,10 +287,9 @@ def main(argv=None):
             if args.out:
                 print(f"receipt written to {args.out}")
             return 0
-    except ChainError as error:
+    except (ChainError, OSError) as error:
         print(f"FAIL: {error}", file=sys.stderr)
         return 1
-    print(f"{args.verb}: not yet built")
     return 2
 
 
