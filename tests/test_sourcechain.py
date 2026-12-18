@@ -49,5 +49,50 @@ class AddTests(unittest.TestCase):
             sourcechain.add_file(self.chain, self.write("b.txt", "beta"))
 
 
+class VerifyTests(AddTests):
+    def build_three(self):
+        paths = [self.write(name, name) for name in ("a.txt", "b.txt", "c.txt")]
+        for path in paths:
+            sourcechain.add_file(self.chain, path)
+        return paths
+
+    def test_verify_passes_on_untouched_chain(self):
+        self.build_three()
+        self.assertEqual(len(sourcechain.verify_chain(self.chain)), 3)
+
+    def test_tampered_middle_file_names_its_entry(self):
+        paths = self.build_three()
+        paths[1].write_text("tampered", encoding="utf-8")
+        with self.assertRaisesRegex(sourcechain.ChainError, "entry 1"):
+            sourcechain.verify_chain(self.chain)
+
+    def test_missing_evidence_file_names_its_entry(self):
+        paths = self.build_three()
+        paths[2].unlink()
+        with self.assertRaisesRegex(sourcechain.ChainError, "entry 2"):
+            sourcechain.verify_chain(self.chain)
+
+    def test_deleted_middle_entry_breaks_the_link(self):
+        self.build_three()
+        entries = json.loads(self.chain.read_text(encoding="utf-8"))
+        del entries[1]
+        self.chain.write_text(json.dumps(entries), encoding="utf-8")
+        with self.assertRaises(sourcechain.ChainError):
+            sourcechain.verify_chain(self.chain)
+
+    def test_reordered_entries_break_the_link(self):
+        self.build_three()
+        entries = json.loads(self.chain.read_text(encoding="utf-8"))
+        entries[1], entries[2] = entries[2], entries[1]
+        self.chain.write_text(json.dumps(entries), encoding="utf-8")
+        with self.assertRaises(sourcechain.ChainError):
+            sourcechain.verify_chain(self.chain)
+
+    def test_empty_chain_fails_plainly(self):
+        self.chain.write_text("[]", encoding="utf-8")
+        with self.assertRaisesRegex(sourcechain.ChainError, "empty"):
+            sourcechain.verify_chain(self.chain)
+
+
 if __name__ == "__main__":
     unittest.main()

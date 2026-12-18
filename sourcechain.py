@@ -107,6 +107,36 @@ def add_file(chain_path, file_path):
     return entry
 
 
+def resolve_path(chain_path, stored_path):
+    """Find an evidence file as stored, then beside the chain file."""
+    stored = Path(stored_path)
+    if stored.is_absolute() or stored.exists():
+        return stored
+    beside_chain = Path(chain_path).resolve().parent / stored
+    return beside_chain if beside_chain.exists() else stored
+
+
+def verify_chain(chain_path):
+    """Recheck every link and file, naming the first broken entry."""
+    entries = load_chain(chain_path)
+    if not entries:
+        raise ChainError("chain is empty, nothing to verify")
+    for entry in entries:
+        target = resolve_path(chain_path, entry["path"])
+        if not target.is_file():
+            raise ChainError(
+                f"broken link at entry {entry['index']}, "
+                f"evidence file missing: {entry['path']}"
+            )
+        digest, size = hash_file(target)
+        if digest != entry["sha256"] or size != entry["size"]:
+            raise ChainError(
+                f"broken link at entry {entry['index']}, "
+                f"file changed since recording: {entry['path']}"
+            )
+    return entries
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="sourcechain",
@@ -116,7 +146,8 @@ def build_parser():
     add = verbs.add_parser("add", help="fingerprint a file and append it to the chain")
     add.add_argument("file", help="evidence file to record")
     add.add_argument("--chain", default="chain.json", help="chain file path")
-    verbs.add_parser("verify", help="recheck every file and link in the chain")
+    verify = verbs.add_parser("verify", help="recheck every file and link in the chain")
+    verify.add_argument("--chain", default="chain.json", help="chain file path")
     verbs.add_parser("receipt", help="export the anchor receipt for the chain")
     return parser
 
@@ -129,6 +160,11 @@ def main(argv=None):
             print(f"added entry {entry['index']}: {entry['path']}")
             print(f"sha256 {entry['sha256']}")
             print(f"head {entry['hash']}")
+            return 0
+        if args.verb == "verify":
+            entries = verify_chain(args.chain)
+            print(f"OK: {len(entries)} entries verified")
+            print(f"head {entries[-1]['hash']}")
             return 0
     except ChainError as error:
         print(f"FAIL: {error}", file=sys.stderr)
