@@ -1,0 +1,29 @@
+# SourceChain
+
+Code Olympics Winter Championship 2026, Sprint lane.
+
+A hash chained evidence log for journalists and creators. Add a file and it is fingerprinted and linked to the previous entry. Verify rechecks every file and link and names the first broken link. Export an anchor receipt with the head hash and entry count, keep that receipt separately, and verify against it to catch a fully rewritten chain and a truncated tail.
+
+Honest claim: SourceChain proves a file is untouched since recording when checked against a receipt kept separately. It does not prove the file was true when recorded, and it does not protect against someone who held both the chain and the only receipt.
+
+## How to run
+
+Python 3, standard library only. Exact commands are filled in as each verb lands during the build window.
+
+```
+python3 sourcechain.py add
+python3 sourcechain.py verify
+python3 sourcechain.py receipt
+```
+
+## Decisions
+
+Python standard library only, about 260 counted lines under the 300 line Sprint cap. Anchor receipt instead of HMAC keys, because a receipt kept separately is simpler to explain and to use. Prior art named honestly: auditchain and matrym hashchain already do hash chained logs, and C2PA and OpenTimestamps cover provenance anchoring. SourceChain aims at a complete small tool, hostile input handling, and a clear demo.
+
+## AI tools
+
+AI tools are used for planning, code drafting, and tests during the build window. Every part is reviewed, and the author can explain every part.
+
+## Status
+
+Build window opened 2026, December 18, 18:00 UTC. Step 1, framework: README, license, and a CLI shell with the three verbs stubbed honestly. Demo video link, sample receipt, and verify output are added during the build.
