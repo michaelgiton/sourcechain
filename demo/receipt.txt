@@ -1,0 +1,5 @@
+SourceChain anchor receipt
+entries: 3
+head: 8db911c9528b14805b61d022da9c4c7abbe6c4c170758a91f872d6e6fcaed487
+exported_at: 2026-12-18T18:08:03+00:00
+Keep this receipt separately from the chain.
