@@ -11,7 +11,100 @@ recorded.
 """
 
 import argparse
+import hashlib
+import json
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+GENESIS = "0" * 64
+CHUNK = 1024 * 1024
+
+
+class ChainError(Exception):
+    """A chain, file, or receipt problem the user can act on."""
+
+
+def hash_file(path):
+    """Return the SHA256 hex digest and byte size, reading in chunks."""
+    digest = hashlib.sha256()
+    size = 0
+    with open(path, "rb") as handle:
+        while True:
+            block = handle.read(CHUNK)
+            if not block:
+                break
+            digest.update(block)
+            size += len(block)
+    return digest.hexdigest(), size
+
+
+def entry_hash(entry):
+    """Hash an entry without its own hash field, keys in fixed order."""
+    body = {key: value for key, value in entry.items() if key != "hash"}
+    text = json.dumps(body, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load_chain(chain_path, allow_missing=False):
+    """Load and link check the chain, or raise ChainError naming the break."""
+    path = Path(chain_path)
+    if not path.exists():
+        if allow_missing:
+            return []
+        raise ChainError(f"chain file not found: {chain_path}")
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ChainError(f"chain file is not readable JSON: {error}") from error
+    if not isinstance(entries, list):
+        raise ChainError("chain file must hold a JSON list of entries")
+    previous = GENESIS
+    for position, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise ChainError(f"entry {position} is not an object")
+        if entry.get("index") != position:
+            raise ChainError(f"entry {position} has the wrong index")
+        if entry.get("previous") != previous:
+            raise ChainError(
+                f"broken link at entry {position}, previous hash "
+                "does not match the entry before it"
+            )
+        if entry.get("hash") != entry_hash(entry):
+            raise ChainError(f"broken link at entry {position}, entry hash mismatch")
+        previous = entry["hash"]
+    return entries
+
+
+def save_chain(chain_path, entries):
+    """Write the chain through a temp file so a crash cannot halve it."""
+    path = Path(chain_path)
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
+    temp.replace(path)
+
+
+def add_file(chain_path, file_path):
+    """Fingerprint one file and append it linked to the previous entry."""
+    target = Path(file_path)
+    if not target.exists():
+        raise ChainError(f"file not found: {file_path}")
+    if not target.is_file():
+        raise ChainError(f"not a regular file: {file_path}")
+    entries = load_chain(chain_path, allow_missing=True)
+    digest, size = hash_file(target)
+    entry = {
+        "index": len(entries),
+        "recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "path": str(file_path),
+        "sha256": digest,
+        "size": size,
+        "previous": entries[-1]["hash"] if entries else GENESIS,
+    }
+    entry["hash"] = entry_hash(entry)
+    entries.append(entry)
+    save_chain(chain_path, entries)
+    return entry
 
 
 def build_parser():
@@ -20,7 +113,9 @@ def build_parser():
         description="Hash chained evidence log with an anchor receipt.",
     )
     verbs = parser.add_subparsers(dest="verb", required=True)
-    verbs.add_parser("add", help="fingerprint a file and append it to the chain")
+    add = verbs.add_parser("add", help="fingerprint a file and append it to the chain")
+    add.add_argument("file", help="evidence file to record")
+    add.add_argument("--chain", default="chain.json", help="chain file path")
     verbs.add_parser("verify", help="recheck every file and link in the chain")
     verbs.add_parser("receipt", help="export the anchor receipt for the chain")
     return parser
@@ -28,6 +123,16 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    try:
+        if args.verb == "add":
+            entry = add_file(args.chain, args.file)
+            print(f"added entry {entry['index']}: {entry['path']}")
+            print(f"sha256 {entry['sha256']}")
+            print(f"head {entry['hash']}")
+            return 0
+    except ChainError as error:
+        print(f"FAIL: {error}", file=sys.stderr)
+        return 1
     print(f"{args.verb}: not yet built")
     return 2
 

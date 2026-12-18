@@ -11,10 +11,12 @@ Honest claim: SourceChain proves a file is untouched since recording when checke
 Python 3, standard library only. Exact commands are filled in as each verb lands during the build window.
 
 ```
-python3 sourcechain.py add
+python3 sourcechain.py add evidence.txt
 python3 sourcechain.py verify
 python3 sourcechain.py receipt
 ```
+
+Add fingerprints the file, appends an entry linked to the previous entry hash, and creates chain.json beside you unless another chain path is named. Adding to a broken chain is refused.
 
 ## Decisions
 
@@ -26,4 +28,4 @@ AI tools are used for planning, code drafting, and tests during the build window
 
 ## Status
 
-Build window opened 2026, December 18, 18:00 UTC. Step 1, framework: README, license, and a CLI shell with the three verbs stubbed honestly. Demo video link, sample receipt, and verify output are added during the build.
+Build window opened 2026, December 18, 18:00 UTC. Step 1, framework. Step 2, add verb working with tests. Verify and receipt land next, then demo video link, sample receipt, and verify output are added during the build.
