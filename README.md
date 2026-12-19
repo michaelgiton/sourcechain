@@ -62,7 +62,7 @@ head: 8db911c9528b14805b61d022da9c4c7abbe6c4c170758a91f872d6e6fcaed487
 Keep this receipt separately from the chain.
 ```
 
-Try the tamper beat yourself: change one word in demo/caption.txt, run verify again, and it fails naming entry 1. Restore the word and it passes again. The demo video link is added here once recorded.
+Try the tamper beat yourself: change one word in demo/caption.txt, run verify again, and it fails naming entry 1. Restore the word and it passes again. Demo video, 70 seconds, add, receipt, verify, tamper fail naming entry 1, restore pass: https://github.com/michaelgiton/sourcechain/blob/main/demo/sourcechain-demo.mp4
 
 ## Decisions
 
@@ -88,6 +88,6 @@ AI tools are used for planning, code drafting, and tests during the build window
 
 ## Status
 
-Steps 1 to 8 done: framework, add, verify, receipt export, verify against receipt, hostile hardening, line count, and this README with demo evidence. Next: demo video, author explain rehearsal, and the submission pack check before the window closes December 21, 2026 at 18:00 UTC.
+Steps 1 to 9 done: framework, add, verify, receipt export, verify against receipt, hostile hardening, line count, README with demo evidence, and the demo video in demo/sourcechain-demo.mp4. Next: author explain rehearsal and the submission pack check before the window closes December 21, 2026 at 18:00 UTC.
 
 MIT license, see LICENSE.
